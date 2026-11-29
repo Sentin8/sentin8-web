@@ -5,7 +5,7 @@
 
 //! Sentin8:Web self-registration.
 //!
-//! The RFW renderer host describes itself to `vertical enroll` via
+//! The SDUI renderer host describes itself to `vertical enroll` via
 //! `--print-registration`. Its M2M grants declare:
 //! - `sentin8:web-policy` - the Shield hot-reload consumer
 //!   (`policy_bus_client("sentin8:web")` → `{service}-policy`).
@@ -46,7 +46,7 @@ const PG_ROLES: &[PgRole] = &[PgRole {
 }];
 
 /// The OpenAPI spec closure - the web host carries no utoipa spec (its
-/// surface is RFW page rendering), so the closure emits `null`.
+/// surface is SDUI page rendering), so the closure emits `null`.
 fn openapi_spec() -> serde_json::Value {
     serde_json::Value::Null
 }
