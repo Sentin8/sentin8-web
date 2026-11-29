@@ -113,7 +113,7 @@ hot-reload consumption.
   for app-hostname requests (health and dash mode are unaffected).
 - **`SingleAppState`**: the fixed web root (dash mode).
 - **`Sentin8Tls`**: in-process TLS termination, on-demand SNI cert
-  resolution, context middleware - identical to every other Rust service.
+  resolution, context middleware - identical to every other service in the fleet.
 - **`strip_service_worker_settings`**: a brace-depth scanner that replaces
   the `serviceWorkerSettings: {…}` object with `{}`, string-safe (a
   literal `}` inside a string does not end the object).
