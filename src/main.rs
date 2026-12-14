@@ -613,6 +613,22 @@ async fn serve_file(path: &Path, if_none_match: Option<&str>) -> Response {
                     "require-corp".parse().unwrap(),
                 );
             }
+            // Brand images are CROSS-ORIGIN by design: every surface
+            // (customer app, console, teller) renders the organisation's
+            // logo from ONE canonical host, so an image response must be
+            // readable from another origin. Without this the image loads as
+            // a plain <img> but fails when an app reads it (Flutter's
+            // Image.network, canvas, or a fetch), which is exactly how the
+            // teller and console render their logo. Scoped to images: HTML
+            // and scripts keep the same-origin default.
+            let is_image = mime.starts_with("image/");
+            if is_image {
+                let h = resp.headers_mut();
+                h.insert(
+                    header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                    header::HeaderValue::from_static("*"),
+                );
+            }
             resp
         }
         Err(_) => not_found(path.to_str().unwrap_or("")),

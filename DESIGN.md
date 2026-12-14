@@ -291,6 +291,14 @@ graph LR
    identity.
 9. No `unsafe` code; TLS termination and cert resolution ride the
    platform TLS crate.
+10. **Images are cross-origin, everything else is not.** A static image
+    carries `Access-Control-Allow-Origin: *`; HTML, scripts, and every
+    other asset keep the same-origin default. Brand assets (the
+    organisation's logo and icon) are rendered by MANY surfaces from ONE
+    canonical host, so an image must be readable from another origin -
+    without the header an `<img>` still displays but `Image.network`,
+    `fetch`, and canvas reads fail, which is how the console and teller
+    draw their logo.
 
 ## 9. Testing Strategy
 
