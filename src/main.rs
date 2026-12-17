@@ -473,8 +473,7 @@ async fn resolve_web_root(state: &MultiAppState, hostname: &str) -> Option<PathB
             // contract is present (`SENTIN8_APP_DIR_HOST_PREFIX` /
             // `SENTIN8_APP_DIR_LOCAL_PREFIX`). Unset = the
             // single-machine shape, returned unchanged.
-            let local =
-                sentin8::config::remap_app_dir(&path_str).unwrap_or(path_str);
+            let local = sentin8::config::remap_app_dir(&path_str).unwrap_or(path_str);
             let web_root = PathBuf::from(&local);
             if web_root.join("index.html").is_file() {
                 return Some(web_root);
@@ -503,6 +502,14 @@ async fn serve_file(path: &Path, if_none_match: Option<&str>) -> Response {
     let is_wasm_thread = is_bootstrap
         || filename == "main.dart.js"
         || path.extension().and_then(|e| e.to_str()) == Some("wasm");
+    // Only a FINGERPRINTED name may be cached as immutable. Flutter's
+    // `main.dart.js`, `flutter.js`, `flutter_bootstrap.js` and the manifest
+    // files keep their names across builds, so caching them immutable for a
+    // year leaves every visitor on the previous deploy - the browser never
+    // revalidates, and the ETag below is never consulted. Those names, and
+    // anything without a content hash, revalidate instead (`no-cache` keeps
+    // the ETag 304 path, so an unchanged file still costs no body).
+    let is_fingerprinted = filename_has_content_hash(filename);
 
     // Read the file. For bootstrap, we modify it in-memory.
     if is_bootstrap {
@@ -598,10 +605,18 @@ async fn serve_file(path: &Path, if_none_match: Option<&str>) -> Response {
                         header::CACHE_CONTROL,
                         header::HeaderValue::from_static("no-store, must-revalidate"),
                     );
-                } else {
+                } else if is_fingerprinted {
                     h.insert(
                         header::CACHE_CONTROL,
                         header::HeaderValue::from_static("public, max-age=31536000, immutable"),
+                    );
+                } else {
+                    // A stable name (the entry bundle, the loaders, the
+                    // manifests): revalidate every load. The ETag keeps it
+                    // cheap - 304 with no body when unchanged.
+                    h.insert(
+                        header::CACHE_CONTROL,
+                        header::HeaderValue::from_static("no-cache"),
                     );
                 }
             }
@@ -641,6 +656,38 @@ fn not_found(path: &str) -> Response {
         axum::Json(serde_json::json!({"error": "not found", "path": path})),
     )
         .into_response()
+}
+
+/// Whether a served file name carries a CONTENT HASH, and so may be cached
+/// as immutable.
+///
+/// Flutter fingerprints SOME names and not others: an asset may be written
+/// as `AssetManifest.<hash>.bin`, while the entry points (`main.dart.js`,
+/// `flutter.js`, `flutter_bootstrap.js`), `index.html`, `manifest.json` and
+/// `version.json` keep their names across builds. Treating a stable name as
+/// immutable pinned every visitor to a previous deploy - the browser never
+/// revalidated, so the ETag below was never consulted and a new build was
+/// invisible until the one-year max-age expired.
+///
+/// The rule is therefore conservative: a name is fingerprinted only when it
+/// contains a run of at least eight contiguous hex characters (the shape of
+/// a content hash, whether bare or after a separator, as in
+/// `AssetManifest.9f2c4b7e1a3d.bin` or `acme-9f4c1a2b.png`). Everything
+/// else revalidates (`no-cache` + ETag), which costs a 304 and no body when
+/// the file is unchanged.
+fn filename_has_content_hash(filename: &str) -> bool {
+    let mut run = 0usize;
+    for c in filename.chars() {
+        if c.is_ascii_hexdigit() {
+            run += 1;
+            if run >= 8 {
+                return true;
+            }
+        } else {
+            run = 0;
+        }
+    }
+    false
 }
 
 /// Strip Flutter's service worker registration from the bootstrap script.
@@ -902,5 +949,39 @@ mod tests {
         let hostname = "ebank.prod.ibank.local";
         assert_eq!(hostname.split('.').next().unwrap_or(""), "ebank");
         assert_eq!("".split('.').next().unwrap_or(""), "");
+    }
+
+    /// The entry points keep their names across builds, so they MUST
+    /// revalidate. Marking them immutable pinned visitors to a previous
+    /// deploy for a year: the browser never revalidated, the ETag was never
+    /// consulted, and a rebuilt app was invisible.
+    #[test]
+    fn stable_entry_names_are_not_treated_as_fingerprinted() {
+        for name in [
+            "main.dart.js",
+            "flutter.js",
+            "flutter_bootstrap.js",
+            "index.html",
+            "manifest.json",
+            "version.json",
+            "AssetManifest.bin",
+        ] {
+            assert!(
+                !filename_has_content_hash(name),
+                "{name} keeps its name across builds and must revalidate"
+            );
+        }
+    }
+
+    /// A name that does carry a content hash stays immutable.
+    #[test]
+    fn hashed_asset_names_are_fingerprinted() {
+        for name in [
+            "AssetManifest.9f2c4b7e1a3d.bin",
+            "canvaskit.wasm.1a2b3c4d5e6f.wasm",
+            "acme-9f4c1a2b.png",
+        ] {
+            assert!(filename_has_content_hash(name), "{name} carries a hash");
+        }
     }
 }
