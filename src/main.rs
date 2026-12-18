@@ -6,8 +6,8 @@
 //! Sentin8 Web - single-instance static file server for all Flutter web apps.
 //!
 //! Web is one process that serves **all** Flutter web apps. Apps are
-//! spread across multiple domain directories (`sentin8/apps/`, `bank8/apps/`,
-//! `hotel8/apps/`, …). Web discovers each app's built web directory via
+//! spread across multiple domain directories (`sentin8/apps/`, `example/apps/`,
+//! `example/apps/`, …). Web discovers each app's built web directory via
 //! Valkey keys `captain:app_dir:{slug}` (registered by `vertical enroll`),
 //! which contains the exact absolute path to the app's `build/web` directory.
 //! This keeps sentin8 free of hardcoded vertical paths - vertical app

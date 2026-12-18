@@ -23,7 +23,7 @@ proxied to Sentin8:App on the same origin.
   monitoring; a single multi-app host with runtime discovery keeps the
   fleet small and apps deployable without restarts.
 - **Zero compile-time vertical knowledge.** App directories live in every
-  workspace (`sentin8/apps/`, `bank8/apps/`, `hotel8/apps/`, …). Hardcoding
+  workspace (`sentin8/apps/` and each vertical's `apps/`). Hardcoding
   those paths would couple the platform to its verticals; the
   registry-key discovery keeps the host generic - a newly enrolled app is
   served the moment its key exists.
