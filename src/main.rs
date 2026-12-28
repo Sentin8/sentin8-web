@@ -58,7 +58,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Install the Graviola PQ crypto provider before any reqwest HTTPS call.
-    // Platform PQ provider (PQCLIENT-1): PQ verification + ML-DSA key
+    // Platform PQ provider PQ verification + ML-DSA key
     // loading for the site plane's TLS material.
     sentin8::tls::crypto::install_platform_provider();
 
